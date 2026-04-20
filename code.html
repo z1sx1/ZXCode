@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>ZX Code · Multi-File Studio with Closable Tabs</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0c12 0%, #0f111a 100%);
+            font-family: 'Inter', 'Segoe UI', 'Fira Code', monospace;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            color: #e3e6f0;
+        }
+
+        /* header / toolbar */
+        .toolbar {
+            background: rgba(18, 22, 32, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(72, 85, 106, 0.5);
+            padding: 10px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .brand {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 1.35rem;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, #f0c0ff, #7c9eff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .brand small {
+            font-size: 0.7rem;
+            font-weight: normal;
+            background: none;
+            color: #a0abc7;
+            -webkit-background-clip: unset;
+            background-clip: unset;
+        }
+
+        .action-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        button, .file-label {
+            background: #1e2438;
+            border: 1px solid #2e3a4e;
+            color: #eef2ff;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-family: inherit;
+            font-weight: 500;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(4px);
+        }
+
+        button i, .file-label i {
+            font-style: normal;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        button:hover, .file-label:hover {
+            background: #2a344e;
+            border-color: #5e7a9f;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .status-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #0b0e16aa;
+            padding: 6px 16px;
+            border-radius: 48px;
+            font-size: 0.75rem;
+            font-family: monospace;
+            backdrop-filter: blur(4px);
+        }
+
+        .indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 10px;
+            background: #2bcc7a;
+            box-shadow: 0 0 6px #2bcc7a;
+            transition: background 0.2s;
+        }
+
+        .indicator.saved {
+            background: #2bcc7a;
+            box-shadow: 0 0 6px #2bcc7a;
+        }
+
+        .indicator.unsaved {
+            background: #f5a623;
+            box-shadow: 0 0 6px #f5a623;
+        }
+
+        #saveFeedback {
+            color: #b9c3db;
+        }
+
+        /* tabs row */
+        .tabs-container {
+            background: #0c0f18dd;
+            backdrop-filter: blur(8px);
+            padding: 8px 20px 0 20px;
+            border-bottom: 1px solid #232a3f;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: thin;
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #11161f;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            padding: 8px 12px 8px 16px;
+            font-size: 0.8rem;
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+            border: 1px solid #2c334a;
+            border-bottom: none;
+            cursor: pointer;
+            transition: 0.1s linear;
+            color: #b9c7e0;
+            margin-right: 2px;
+            position: relative;
+        }
+
+        .tab.active {
+            background: #0f1320;
+            border-color: #6d8bc6;
+            color: white;
+            box-shadow: 0 -2px 0 #6d8bc6;
+            border-bottom: 1px solid #0f1320;
+            margin-bottom: -1px;
+        }
+
+        .tab:hover:not(.active) {
+            background: #1a1f2e;
+            border-color: #4c5a7a;
+        }
+
+        .tab-title {
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .close-tab {
+            background: none;
+            border: none;
+            color: #8f9bb3;
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 0 4px;
+            border-radius: 20px;
+            line-height: 1;
+            transition: all 0.1s;
+            font-weight: bold;
+        }
+
+        .close-tab:hover {
+            background: #ff5c5c30;
+            color: #ff9e8f;
+            transform: scale(1.1);
+        }
+
+        .new-tab-btn {
+            background: #1e2438;
+            border: 1px solid #3e4a66;
+            border-radius: 24px;
+            padding: 4px 12px;
+            margin-left: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+            color: #b7cbff;
+        }
+
+        .new-tab-btn:hover {
+            background: #2f3b5c;
+        }
+
+        /* main editor panel */
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 24px 20px 24px;
+            overflow: hidden;
+        }
+
+        .filename-bar {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 12px;
+            background: #0f121eb3;
+            padding: 6px 14px;
+            border-radius: 60px;
+            width: fit-content;
+            backdrop-filter: blur(4px);
+        }
+
+        .filename-bar span {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #9aa9c2;
+        }
+
+        #currentFilename {
+            font-family: 'Fira Code', monospace;
+            font-weight: 600;
+            color: #d6e6ff;
+            background: #00000040;
+            padding: 2px 8px;
+            border-radius: 24px;
+            cursor: pointer;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            background: #0c0f17;
+            border: 1px solid #2c3348;
+            border-radius: 24px;
+            padding: 24px 28px;
+            font-family: 'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #eef2ff;
+            resize: none;
+            outline: none;
+            transition: all 0.2s;
+            box-shadow: inset 0 2px 5px #00000030, 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        textarea:focus {
+            border-color: #6d8bc6;
+            box-shadow: inset 0 1px 4px #00000040, 0 0 0 2px rgba(109, 139, 198, 0.3);
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.7rem;
+            padding: 8px;
+            color: #5a6885;
+            border-top: 1px solid #1f2538;
+            background: #0a0c14aa;
+            backdrop-filter: blur(8px);
+        }
+
+        @media (max-width: 650px) {
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .action-group {
+                justify-content: center;
+            }
+            .status-area {
+                justify-content: center;
+            }
+            textarea {
+                padding: 16px;
+            }
+            .tab-title {
+                max-width: 100px;
+            }
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+        .file-label {
+            display: inline-flex;
+        }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <div class="brand">
+        ⚡ ZX CODE
+        <small>· multi‑file · closable tabs</small>
+    </div>
+    <div class="action-group">
+        <label for="fileImportInput" class="file-label">
+            📂 IMPORT to current tab
+        </label>
+        <input type="file" id="fileImportInput" accept=".txt,.js,.py,.html,.css,.json,.c,.cpp,.java,.go,.rs,.md,.les,.*" />
+
+        <button id="exportBtn">💾 EXPORT as .les</button>
+        <button id="downloadAsBtn">📄 Export as .txt</button>
+        <button id="newFileBtn">✨ New file (new tab)</button>
+    </div>
+    <div class="status-area">
+        <div class="indicator" id="saveIndicator"></div>
+        <span id="saveFeedback">auto-save ready</span>
+        <span>⚡</span>
+    </div>
+</div>
+
+<!-- TABS BAR -->
+<div class="tabs-container" id="tabsContainer">
+    <!-- dynamic tabs injected -->
+    <button class="new-tab-btn" id="addTabButton" title="New tab (Ctrl+T)">+</button>
+</div>
+
+<div class="editor-container">
+    <div class="filename-bar">
+        <span>📄 active file:</span>
+        <span id="currentFilename">untitled.les</span>
+        <span style="font-size:0.7rem;">(double-click to rename | tabs are closable)</span>
+    </div>
+    <textarea id="codeEditor" placeholder="// Welcome to ZX Code — multi-file power!
+// Open multiple files via tabs, close any tab, auto-save per file.
+// Use IMPORT to load into current tab."></textarea>
+</div>
+<div class="footer-note">
+    ⚡ auto‑save every 1.2 sec after typing (per-file) | 💾 stored in localStorage | 🧩 closable tabs | Ctrl+S saves current file
+</div>
+
+<script>
+    (function(){
+        // ---------- DOM elements ----------
+        const editor = document.getElementById('codeEditor');
+        const currentFilenameSpan = document.getElementById('currentFilename');
+        const saveIndicator = document.getElementById('saveIndicator');
+        const saveFeedbackSpan = document.getElementById('saveFeedback');
+        const exportBtn = document.getElementById('exportBtn');
+        const downloadAsBtn = document.getElementById('downloadAsBtn');
+        const newFileBtn = document.getElementById('newFileBtn');
+        const fileImportInput = document.getElementById('fileImportInput');
+        const tabsContainer = document.getElementById('tabsContainer');
+        const addTabButton = document.getElementById('addTabButton');
+
+        // ---------- Data model: list of files (tabs) ----------
+        let files = [];          // array of { id, name, content, dirty, lastSavedContent }
+        let activeFileId = null;
+        let autoSaveTimers = new Map(); // id -> timeout
+        
+        // Helper: generate unique id
+        function generateId() {
+            return Date.now() + '-' + Math.random().toString(36).substr(2, 8);
+        }
+        
+        // Save current file content from editor to active file object
+        function syncEditorToActiveFile() {
+            if (!activeFileId) return;
+            const active = files.find(f => f.id === activeFileId);
+            if (active) {
+                const newVal = editor.value;
+                if (active.content !== newVal) {
+                    active.content = newVal;
+                    active.dirty = true;
+                    updateSaveUIForActive();
+                    scheduleAutoSaveForFile(active.id);
+                }
+            }
+        }
+        
+        // Load active file into editor & update UI
+        function loadActiveFileToUI() {
+            if (!activeFileId) {
+                // fallback: create default if none
+                if (files.length === 0) createNewFileTab("untitled.les", "// Welcome to ZX Code\n// Create new tabs or import.\n");
+                const fallback = files[0];
+                if (fallback) activeFileId = fallback.id;
+                else return;
+            }
+            const active = files.find(f => f.id === activeFileId);
+            if (active) {
+                editor.value = active.content;
+                currentFilenameSpan.innerText = active.name;
+                updateSaveUIForActive();
+                // also update dirty state indicator
+            } else {
+                // fallback to first
+                if(files.length) activeFileId = files[0].id;
+                loadActiveFileToUI();
+            }
+        }
+        
+        // Save active file's dirty state to localStorage (per file storage)
+        function persistAllFilesToLocalStorage() {
+            const filesData = files.map(f => ({
+                id: f.id,
+                name: f.name,
+                content: f.content,
+                dirty: false   // we store content, dirty is runtime flag
+            }));
+            localStorage.setItem("zxcode_files", JSON.stringify(filesData));
+            localStorage.setItem("zxcode_activeId", activeFileId);
+        }
+        
+        // Schedule auto-save (debounce 1.2s) for a specific file
+        function scheduleAutoSaveForFile(fileId) {
+            if (autoSaveTimers.has(fileId)) {
+                clearTimeout(autoSaveTimers.get(fileId));
+            }
+            const timer = setTimeout(() => {
+                const file = files.find(f => f.id === fileId);
+                if (file && file.dirty) {
+                    file.dirty = false;
+                    // update content already synced
+                    persistAllFilesToLocalStorage();
+                    if (activeFileId === fileId) {
+                        updateSaveUIForActive(true);
+                        saveFeedbackSpan.innerText = `✓ "${file.name}" auto-saved`;
+                        setTimeout(() => {
+                            if (activeFileId === fileId && !file.dirty) 
+                                saveFeedbackSpan.innerText = "✓ all changes saved";
+                        }, 1800);
+                    }
+                }
+                autoSaveTimers.delete(fileId);
+            }, 1200);
+            autoSaveTimers.set(fileId, timer);
+        }
+        
+        // Mark active file dirty based on editor changes
+        function markActiveDirtyAndSchedule() {
+            if (!activeFileId) return;
+            const active = files.find(f => f.id === activeFileId);
+            if (active) {
+                const newContent = editor.value;
+                if (active.content !== newContent) {
+                    active.content = newContent;
+                    if (!active.dirty) {
+                        active.dirty = true;
+                        updateSaveUIForActive();
+                    }
+                    scheduleAutoSaveForFile(active.id);
+                }
+            }
+        }
+        
+        // Update UI indicator based on active file's dirty state
+        function updateSaveUIForActive(justSaved = false) {
+            const active = files.find(f => f.id === activeFileId);
+            if (!active) return;
+            if (active.dirty) {
+                saveIndicator.className = "indicator unsaved";
+                saveFeedbackSpan.innerText = justSaved ? "✏️ unsaved" : "✏️ unsaved changes · auto-save soon";
+            } else {
+                saveIndicator.className = "indicator saved";
+                saveFeedbackSpan.innerText = justSaved ? "✓ saved just now" : "✓ all changes saved";
+                if (justSaved) {
+                    setTimeout(() => {
+                        const fresh = files.find(f => f.id === activeFileId);
+                        if (fresh && !fresh.dirty) saveFeedbackSpan.innerText = "✓ all changes saved";
+                    }, 2000);
+                }
+            }
+        }
+        
+        // Manual save current active file
+        function manualSaveCurrent() {
+            if (!activeFileId) return;
+            const active = files.find(f => f.id === activeFileId);
+            if (active) {
+                active.content = editor.value;
+                active.dirty = false;
+                if (autoSaveTimers.has(active.id)) {
+                    clearTimeout(autoSaveTimers.get(active.id));
+                    autoSaveTimers.delete(active.id);
+                }
+                persistAllFilesToLocalStorage();
+                updateSaveUIForActive(true);
+                saveFeedbackSpan.innerText = `💾 "${active.name}" saved`;
+                setTimeout(() => {
+                    if (activeFileId === active.id && !active.dirty) saveFeedbackSpan.innerText = "✓ all changes saved";
+                }, 1800);
+            }
+        }
+        
+        // Create a new file tab
+        function createNewFileTab(customName = null, initialContent = null) {
+            const newId = generateId();
+            const baseName = customName || `code_${new Date().getTime()}.les`;
+            const content = initialContent !== null ? initialContent : `// New file: ${baseName}\n// Created at ${new Date().toLocaleString()}\n\n`;
+            const newFile = {
+                id: newId,
+                name: baseName,
+                content: content,
+                dirty: false,
+            };
+            files.push(newFile);
+            activeFileId = newId;
+            renderTabs();
+            loadActiveFileToUI();
+            persistAllFilesToLocalStorage();
+            return newFile;
+        }
+        
+        // Close a tab (file)
+        function closeTab(fileId, event) {
+            if (event) event.stopPropagation();
+            const index = files.findIndex(f => f.id === fileId);
+            if (index === -1) return;
+            if (files.length === 1) {
+                // prevent closing last tab — create fresh instead
+                const confirmLast = confirm("You cannot close the last file tab. Create a new one instead?");
+                if (confirmLast) {
+                    createNewFileTab();
+                }
+                return;
+            }
+            const wasActive = (activeFileId === fileId);
+            // remove file
+            files = files.filter(f => f.id !== fileId);
+            if (autoSaveTimers.has(fileId)) {
+                clearTimeout(autoSaveTimers.get(fileId));
+                autoSaveTimers.delete(fileId);
+            }
+            if (wasActive) {
+                // activate the first available tab (or previous)
+                if (files.length > 0) activeFileId = files[0].id;
+                else activeFileId = null;
+            }
+            renderTabs();
+            if (files.length === 0) {
+                // fallback (should never happen due to guard)
+                createNewFileTab();
+            } else {
+                loadActiveFileToUI();
+            }
+            persistAllFilesToLocalStorage();
+            saveFeedbackSpan.innerText = `🗑️ tab closed · switched to ${files.find(f=>f.id===activeFileId)?.name}`;
+            setTimeout(() => {
+                const activeNow = files.find(f=>f.id===activeFileId);
+                if(activeNow && !activeNow.dirty) saveFeedbackSpan.innerText = "✓ all changes saved";
+            }, 1800);
+        }
+        
+        // Switch active tab
+        function switchToTab(fileId) {
+            if (activeFileId === fileId) return;
+            // sync current editor content before switching
+            const currentActive = files.find(f => f.id === activeFileId);
+            if (currentActive) {
+                currentActive.content = editor.value;
+                // if dirty flag changed due to edits, we keep dirty and schedule auto-save
+                if (currentActive.content !== currentActive.lastSavedContent) {
+                    currentActive.dirty = true;
+                }
+                scheduleAutoSaveForFile(currentActive.id);
+            }
+            activeFileId = fileId;
+            loadActiveFileToUI();
+            renderTabs();
+            persistAllFilesToLocalStorage();
+        }
+        
+        // Rename active file (double-click on filename bar)
+        function renameActiveFile() {
+            const active = files.find(f => f.id === activeFileId);
+            if (!active) return;
+            const newName = prompt("Enter new filename (including extension):", active.name);
+            if (newName && newName.trim() !== "") {
+                active.name = newName.trim();
+                currentFilenameSpan.innerText = active.name;
+                renderTabs();
+                persistAllFilesToLocalStorage();
+                saveFeedbackSpan.innerText = `✏️ renamed to ${active.name}`;
+                setTimeout(() => {
+                    if (!active.dirty) saveFeedbackSpan.innerText = "✓ all changes saved";
+                }, 1500);
+            }
+        }
+        
+        // Render tabs UI
+        function renderTabs() {
+            // keep the "+" button as last child: clear all except the new-tab-btn
+            const addBtn = document.getElementById('addTabButton');
+            while (tabsContainer.children.length > 1) {
+                tabsContainer.removeChild(tabsContainer.children[0]);
+            }
+            // insert tabs before the "+"
+            files.forEach(file => {
+                const tabDiv = document.createElement('div');
+                tabDiv.className = `tab ${activeFileId === file.id ? 'active' : ''}`;
+                tabDiv.setAttribute('data-id', file.id);
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'tab-title';
+                titleSpan.innerText = file.name;
+                const closeSpan = document.createElement('span');
+                closeSpan.className = 'close-tab';
+                closeSpan.innerHTML = '✕';
+                closeSpan.title = 'Close tab';
+                closeSpan.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    closeTab(file.id, e);
+                });
+                tabDiv.appendChild(titleSpan);
+                tabDiv.appendChild(closeSpan);
+                tabDiv.addEventListener('click', (e) => {
+                    if (e.target !== closeSpan) switchToTab(file.id);
+                });
+                tabsContainer.insertBefore(tabDiv, addTabButton);
+            });
+        }
+        
+        // load initial data from localStorage
+        function loadFromLocalStorage() {
+            const storedFiles = localStorage.getItem("zxcode_files");
+            const storedActiveId = localStorage.getItem("zxcode_activeId");
+            if (storedFiles) {
+                try {
+                    const parsed = JSON.parse(storedFiles);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        files = parsed.map(f => ({
+                            id: f.id || generateId(),
+                            name: f.name,
+                            content: f.content,
+                            dirty: false,
+                        }));
+                        if (storedActiveId && files.some(f => f.id === storedActiveId)) {
+                            activeFileId = storedActiveId;
+                        } else {
+                            activeFileId = files[0].id;
+                        }
+                        renderTabs();
+                        loadActiveFileToUI();
+                        return;
+                    }
+                } catch(e) { console.warn(e); }
+            }
+            // default initial file
+            const defaultCode = `/* === ZX Code Studio — Multi-File Tabs ===
+ * You can open multiple files, close tabs, auto-save per file.
+ * Use "+" or "New file" to create tabs. Close any tab with ✕
+ * Each file stores separately in localStorage.
+ */
+ 
+console.log("Welcome to ZX Code!");
+function multiFileDemo() {
+    return "Closable tabs & auto-save!";
+}
+multiFileDemo();`;
+            const defaultFile = {
+                id: generateId(),
+                name: "welcome.les",
+                content: defaultCode,
+                dirty: false,
+            };
+            files = [defaultFile];
+            activeFileId = defaultFile.id;
+            renderTabs();
+            loadActiveFileToUI();
+            persistAllFilesToLocalStorage();
+        }
+        
+        // ---- Import to current active tab ----
+        function importToCurrentTab(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const importedCode = ev.target.result;
+                const active = files.find(f => f.id === activeFileId);
+                if (active) {
+                    active.content = importedCode;
+                    active.dirty = false;
+                    if (autoSaveTimers.has(active.id)) clearTimeout(autoSaveTimers.get(active.id));
+                    // update filename to match imported file name
+                    let newName = file.name;
+                    if (!newName || newName.trim() === "") newName = "imported.les";
+                    active.name = newName;
+                    editor.value = importedCode;
+                    currentFilenameSpan.innerText = active.name;
+                    renderTabs();
+                    persistAllFilesToLocalStorage();
+                    updateSaveUIForActive(true);
+                    saveFeedbackSpan.innerText = `✅ imported "${file.name}" to current tab`;
+                    setTimeout(() => {
+                        if (!active.dirty) saveFeedbackSpan.innerText = "✓ all changes saved";
+                    }, 2000);
+                }
+            };
+            reader.onerror = () => saveFeedbackSpan.innerText = "❌ read failed";
+            reader.readAsText(file, "UTF-8");
+        }
+        
+        // export current active file as .les
+        function exportCurrentAsLes() {
+            const active = files.find(f => f.id === activeFileId);
+            if (!active) return;
+            let exportName = active.name;
+            if (!exportName.toLowerCase().endsWith('.les')) exportName = exportName + '.les';
+            downloadFile(active.content, exportName, 'text/plain');
+            saveFeedbackSpan.innerText = `exported ${active.name} → ${exportName}`;
+        }
+        
+        function exportCurrentAsTxt() {
+            const active = files.find(f => f.id === activeFileId);
+            if (!active) return;
+            let baseName = active.name;
+            const lastDot = baseName.lastIndexOf('.');
+            if(lastDot !== -1) baseName = baseName.substring(0, lastDot);
+            const txtName = baseName + '.txt';
+            downloadFile(active.content, txtName, 'text/plain');
+            saveFeedbackSpan.innerText = `exported as ${txtName}`;
+        }
+        
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+        
+        // ---- New file tab from button ----
+        function addNewFileTab() {
+            createNewFileTab();
+            saveFeedbackSpan.innerText = `➕ new tab: ${files.find(f=>f.id===activeFileId)?.name}`;
+        }
+        
+        // ---- event listeners ----
+        editor.addEventListener('input', () => {
+            markActiveDirtyAndSchedule();
+        });
+        
+        editor.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                manualSaveCurrent();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === 't') {
+                e.preventDefault();
+                addNewFileTab();
+            }
+        });
+        
+        newFileBtn.addEventListener('click', addNewFileTab);
+        addTabButton.addEventListener('click', addNewFileTab);
+        exportBtn.addEventListener('click', exportCurrentAsLes);
+        downloadAsBtn.addEventListener('click', exportCurrentAsTxt);
+        
+        fileImportInput.addEventListener('change', (event) => {
+            if (event.target.files && event.target.files.length) {
+                importToCurrentTab(event.target.files[0]);
+            }
+            fileImportInput.value = '';
+        });
+        
+        currentFilenameSpan.addEventListener('dblclick', renameActiveFile);
+        
+        window.addEventListener('beforeunload', (e) => {
+            const anyDirty = files.some(f => f.dirty);
+            if (anyDirty) {
+                syncEditorToActiveFile();
+                persistAllFilesToLocalStorage();
+                e.preventDefault();
+                e.returnValue = "You have unsaved changes in some tabs. Auto-saved locally.";
+                return e.returnValue;
+            }
+        });
+        
+        // start
+        loadFromLocalStorage();
+        setInterval(() => {
+            // sync any external changes
+            const active = files.find(f => f.id === activeFileId);
+            if (active && editor.value !== active.content && !active.dirty) {
+                active.content = editor.value;
+                active.dirty = true;
+                scheduleAutoSaveForFile(active.id);
+                updateSaveUIForActive();
+            }
+        }, 2000);
+    })();
+</script>
+</body>
+</html>
